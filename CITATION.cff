@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "Psychohistory Predictor"
+abstract: "Tested country forecasts of coups, new conflicts and democratic decline from open data, with every answer scored later."
+authors:
+  - family-names: "Gad"
+    given-names: "M. K."
+    orcid: "https://orcid.org/0009-0000-9466-8746"
+version: 1.0.0
+date-released: 2026-12-30
+license: MIT
+repository-code: "https://github.com/HERO77177/psychohistory-predictor"
+url: "https://psychohistory-predictor.pages.dev"
+keywords:
+  - forecasting
+  - political science
+  - open data
