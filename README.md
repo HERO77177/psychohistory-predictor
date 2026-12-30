@@ -44,7 +44,7 @@ path or a key the visitor adds in the app.
 | `prompt/` | the analyst's instructions as plain text, to copy into any assistant |
 | `vendor/` | KaTeX and the fonts, vendored so the app works offline |
 | `_worker.js` | the Cloudflare Pages function for the free shared model |
-| `LICENSE.txt` | MIT, for the code only |
+| `LICENSE` | MIT, for the code |
 | `DATA-CREDITS.md` | the data sources, their licences and the citations they require |
 | `CITATION.cff` | how to cite this software |
 
@@ -79,6 +79,6 @@ fictional psychohistory.
 
 ## Licence
 
-The code is MIT, see [LICENSE.txt](LICENSE.txt). The data keep their own
+The code is MIT, see [LICENSE](LICENSE). The data keep their own
 licences, listed in [DATA-CREDITS.md](DATA-CREDITS.md); the MIT licence does
 not apply to them.
