@@ -52,6 +52,7 @@ header .w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}hea
 html[lang=ar] .L-en,html:not([lang=ar]) .L-ar{display:none}
 html:not(.solo-copy) .solo{display:none}
 .credit{font-weight:600;letter-spacing:.01em;text-align:start;color:var(--ink)}
+.disclosure{font-size:12px;font-weight:400;letter-spacing:0;color:var(--muted);margin:4px 0 0;text-align:start}
 .flow{list-style:none;padding:0;margin:20px 0;counter-reset:s;max-width:640px}
 .flow li{counter-increment:s;position:relative;padding:0 0 18px;padding-inline-start:44px}
 .flow li::before{content:counter(s);position:absolute;inset-inline-start:0;top:0;width:28px;height:28px;border:1px solid var(--hot);border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--hot)}

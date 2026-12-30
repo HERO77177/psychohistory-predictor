@@ -26,7 +26,9 @@ To serve it on a local address instead:
 Then open http://localhost:8000.
 
 The public site also has a small function, `_worker.js`, that lets a visitor
-ask a question on a free shared model with no key of their own. It is for
+ask a question on a free shared model with no key of their own. In free mode the
+question text is sent to blockrun.ai, the third-party endpoint behind the shared
+model. It is for
 Cloudflare Pages: the file answers `/api/chat` and `/api/health`, and serves
 the rest as static files. Without it the app still works, using the keyless
 path or a key the visitor adds in the app.
