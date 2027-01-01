@@ -61,7 +61,8 @@ function choose(pn,list){
  return pool.find(m=>TEXTY.test(m))||pool[0];
 }
 // The provider's own words, so a failure can be diagnosed instead of guessed.
-const fail=e=>{const t=ERR[e&&e.code]||ERR.provider;const d=e&&e.msg?' ('+[e.status,e.msg].filter(Boolean).join(' ').slice(0,240)+')':'';return t+d};
+const hesc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fail=e=>{const t=ERR[e&&e.code]||ERR.provider;const d=e&&e.msg?' ('+hesc([e.status,e.msg].filter(Boolean).join(' ').slice(0,240))+')':'';return t+d};
 
 // The free shared model. No key of ours is involved: the app calls our own
 // /api/chat function first, then Pollinations directly from the browser.
@@ -157,8 +158,8 @@ function api(){
  b.onclick=open;q('apix').onclick=shut;
  function detect(k){k=(k||'').trim();if(/^gsk_/.test(k))return'groq';if(/^sk-or-/.test(k))return'openrouter';if(/^sk-ant-/.test(k))return'anthropic';if(/^AIza/.test(k))return'gemini';if(/^sk-/.test(k))return'openai';if(/^[A-Za-z0-9]{32}$/.test(k))return'mistral';return'gemini'}
  async function check(k){const pn=detect(k),p=P[pn];const list=p.list(await http(...p.models(k)));if(!list||!list.length)throw{code:'bad_model'};const pick=choose(pn,list);const out=p.read(await http(...p.req({p:pn,key:k,model:pick},'Reply with only this JSON and nothing else: {"ok":true}',false)));return{pick,out}}
- q('apit').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Testing…','جارٍ الاختبار…');try{const r=await check(k);q('apist').textContent=L('Works. ','يعمل. ')+P[detect(k)].n;q('apist').dataset.pick=r.pick}catch(e){q('apist').textContent=L('Failed: ','فشل: ')+fail(e)}};
- q('apis').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Saving…','جارٍ الحفظ…');try{let pick=q('apist').dataset.pick;if(!pick){const r=await check(k);pick=r.pick}a={...a,p:detect(k),key:k,model:pick,own:false,via:'',base:''};try{localStorage.setItem(KEYS,JSON.stringify(a));localStorage.setItem('pp-choice','own')}catch{}shut()}catch(e){q('apist').textContent=L('Failed: ','فشل: ')+fail(e)}};
+ q('apit').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Testing…','جارٍ الاختبار…');try{const r=await check(k);q('apist').textContent=L('Works. ','يعمل. ')+P[detect(k)].n;q('apist').dataset.pick=r.pick}catch(e){q('apist').innerHTML=L('Failed: ','فشل: ')+fail(e)}};
+ q('apis').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Saving…','جارٍ الحفظ…');try{let pick=q('apist').dataset.pick;if(!pick){const r=await check(k);pick=r.pick}a={...a,p:detect(k),key:k,model:pick,own:false,via:'',base:''};try{localStorage.setItem(KEYS,JSON.stringify(a));localStorage.setItem('pp-choice','own')}catch{}shut()}catch(e){q('apist').innerHTML=L('Failed: ','فشل: ')+fail(e)}};
  q('apir').onclick=()=>{a={...a,p:'free',key:'',model:'free',own:false,via:'',base:''};try{localStorage.removeItem(KEYS);localStorage.setItem('pp-choice','free')}catch{}shut()};
  dot();
 }
