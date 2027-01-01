@@ -46,6 +46,23 @@ const P={
  ollama:{n:'Ollama',model:'',get:'https://ollama.com/download',note:L('Runs on your own computer: free and private. No key is needed. Start it with OLLAMA_ORIGINS=* so that this page may call it.','يعمل على جهازك: مجاني وخاص. لا يحتاج إلى مفتاح. شغّله مع OLLAMA_ORIGINS=* ليسمح لهذه الصفحة باستدعائه.'),nokey:true,
   models:()=>['http://localhost:11434/api/tags',{}],list:j=>(j.models||[]).map(m=>m.name),
   req:(a,t)=>['http://localhost:11434/api/chat',{},{model:a.model,stream:false,format:'json',messages:[{role:'user',content:t}]}],read:j=>j.message?.content||''}};
+// Which model to use for text. Google and OpenRouter list image, speech and
+// live models beside the chat models, and several of them contain the words a
+// "flash" or "lite" search looks for. Sending one of those a text request is
+// what makes the provider answer with a bare 400, so they are filtered out
+// before anything is tried.
+const NOT_TEXT=/(^|[/-])(image|img|tts|audio|speech|voice|live|realtime|transcri\w*|embed\w*|imagen|veo|sora|whisper|moderation|rerank|guard|banana|nano-banana)([/-]|$)/i;
+const TEXTY=/flash|lite|mini|small|instant|chat|instruct|turbo|haiku|sonnet|opus|gpt-|gemma|\d+b/i;
+function choose(pn,list){
+ const ok=list.filter(m=>typeof m=='string'&&m&&!NOT_TEXT.test(m)),pool=ok.length?ok:list;
+ if(pn=='openrouter'){const free=pool.filter(m=>/:free$/.test(m));if(free.length)return free.find(m=>TEXTY.test(m))||free[0]}
+ const own=P[pn]&&P[pn].model;
+ if(own&&pool.includes(own))return own;
+ return pool.find(m=>TEXTY.test(m))||pool[0];
+}
+// The provider's own words, so a failure can be diagnosed instead of guessed.
+const fail=e=>{const t=ERR[e&&e.code]||ERR.provider;const d=e&&e.msg?' ('+[e.status,e.msg].filter(Boolean).join(' ').slice(0,240)+')':'';return t+d};
+
 // The free shared model. No key of ours is involved: the app calls our own
 // /api/chat function first, then Pollinations directly from the browser.
 // One visitor gets a small daily allowance, and if both are busy the app
@@ -62,9 +79,12 @@ async function http(url,h,body,signal){let r;if(VIA.test(a.via)&&!url.startsWith
   const t=await r.text().catch(()=>''),d=+(t.match(/"retryDelay":\s*"(\d+)/)||[])[1]||+r.headers.get('retry-after')||0;
   if((r.status==429||r.status==503)&&n<2&&d<=65&&!/PerDay/i.test(t)){await wait((d||8*(n+1))*1000+500,signal);continue}
   if(r.headers.get('x-pp-pool'))throw{code:'pool',detail:t.slice(0,300)};
-  throw{code:r.status==401||r.status==403||/API_KEY_INVALID|API key not valid/i.test(t)?'bad_key':r.status==429?'quota':r.status==404?'bad_model':'provider',detail:t.slice(0,300)}}}
+  let msg='';try{const j=JSON.parse(t);msg=(j&&j.error&&(j.error.message||j.error.status))||(j&&j.message)||''}catch{msg=String(t||'').replace(/<[^>]*>/g,' ')}
+  msg=String(msg).replace(/\s+/g,' ').trim().slice(0,240);
+  const code=r.status==401||r.status==403||/API_KEY_INVALID|API key not valid/i.test(t)?'bad_key':r.status==429?'quota':r.status==404?'bad_model':r.status==402?'payment':'provider';
+  throw{code,status:r.status,msg,detail:t.slice(0,300)}}}
 const parse=t=>{const i=t.indexOf('{'),j=t.lastIndexOf('}');if(i<0||j<i)throw{code:t.trim()?'invalid_json':'empty_completion'};try{return JSON.parse(t.slice(i,j+1))}catch{throw{code:'invalid_json'}}};
-const call=async(t,web,signal)=>{const p=P[a.p];return p.read(await (p.free?freeCall(t,signal):http(...p.req(a,t,web),signal)))};
+const call=async(t,web,signal)=>{const p=P[a.p];if(!p.free&&!p.nokey&&!a.model)throw{code:'bad_model'};return p.read(await (p.free?freeCall(t,signal):http(...p.req(a,t,web),signal)))};
 // open sources: Wikipedia introductions and news headlines. Neither needs a key.
 async function search(wiki,news,signal){const S=[],strs=(x,n)=>(Array.isArray(x)?x:[]).filter(s=>typeof s=='string'&&s.trim()).slice(0,n);let bad=0;
  for(const w of strs(wiki,3))try{const j=await http(`${AR(w)?WIKIAR:WIKI}/w/api.php?action=query&generator=search&gsrlimit=3&gsrsearch=${encodeURIComponent(w)}&prop=extracts%7Cinfo&exintro=1&explaintext=1&exlimit=3&inprop=url&format=json&origin=*`,{},null,signal);for(const g of Object.values(j.query?.pages||{}))if(g.extract&&!S.some(s=>s.url==g.fullurl))S.push({url:g.fullurl,title:g.title,date:String(g.touched||'').slice(0,7),text:g.extract.slice(0,1100)})}catch(e){if(e.code=='cancelled')throw e;bad++}
@@ -136,9 +156,9 @@ function api(){
  const shut=()=>{m.style.display='none';label();cb&&cb(ready())};
  b.onclick=open;q('apix').onclick=shut;
  function detect(k){k=(k||'').trim();if(/^gsk_/.test(k))return'groq';if(/^sk-or-/.test(k))return'openrouter';if(/^sk-ant-/.test(k))return'anthropic';if(/^AIza/.test(k))return'gemini';if(/^sk-/.test(k))return'openai';if(/^[A-Za-z0-9]{32}$/.test(k))return'mistral';return'gemini'}
- async function check(k){const p=P[detect(k)];const list=p.list(await http(...p.models(k)));if(!list||!list.length)throw{code:'bad_model'};const pick=list.find(x=>/flash|lite|mini|small|instant|8b/i.test(x))||list[0];const out=p.read(await http(...p.req({p:detect(k),key:k,model:pick},'Reply with the single word: ready.',false)));return{pick,out}}
- q('apit').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Testing…','جارٍ الاختبار…');try{const r=await check(k);q('apist').textContent=L('Works. ','يعمل. ')+P[detect(k)].n;q('apist').dataset.pick=r.pick}catch(e){q('apist').textContent=L('Failed: ','فشل: ')+(ERR[e.code]||ERR.provider)}};
- q('apis').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Saving…','جارٍ الحفظ…');try{let pick=q('apist').dataset.pick;if(!pick){const r=await check(k);pick=r.pick}a={...a,p:detect(k),key:k,model:pick,own:false,via:'',base:''};try{localStorage.setItem(KEYS,JSON.stringify(a));localStorage.setItem('pp-choice','own')}catch{}shut()}catch(e){q('apist').textContent=L('Failed: ','فشل: ')+(ERR[e.code]||ERR.provider)}};
+ async function check(k){const pn=detect(k),p=P[pn];const list=p.list(await http(...p.models(k)));if(!list||!list.length)throw{code:'bad_model'};const pick=choose(pn,list);const out=p.read(await http(...p.req({p:pn,key:k,model:pick},'Reply with only this JSON and nothing else: {"ok":true}',false)));return{pick,out}}
+ q('apit').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Testing…','جارٍ الاختبار…');try{const r=await check(k);q('apist').textContent=L('Works. ','يعمل. ')+P[detect(k)].n;q('apist').dataset.pick=r.pick}catch(e){q('apist').textContent=L('Failed: ','فشل: ')+fail(e)}};
+ q('apis').onclick=async()=>{const k=q('apik').value.trim();if(!k){q('apist').textContent=L('Paste a key first.','الصق مفتاحاً أولاً.');return}q('apist').textContent=L('Saving…','جارٍ الحفظ…');try{let pick=q('apist').dataset.pick;if(!pick){const r=await check(k);pick=r.pick}a={...a,p:detect(k),key:k,model:pick,own:false,via:'',base:''};try{localStorage.setItem(KEYS,JSON.stringify(a));localStorage.setItem('pp-choice','own')}catch{}shut()}catch(e){q('apist').textContent=L('Failed: ','فشل: ')+fail(e)}};
  q('apir').onclick=()=>{a={...a,p:'free',key:'',model:'free',own:false,via:'',base:''};try{localStorage.removeItem(KEYS);localStorage.setItem('pp-choice','free')}catch{}shut()};
  dot();
 }
@@ -165,13 +185,22 @@ function panel(el,changed){cb=changed;const h=document.createElement('div');h.id
  el.before(h);const say=(m,w)=>{$('ais').innerHTML=m;$('ais').classList.toggle('bad',!!w)};
  const store=()=>{try{$('air').checked?localStorage.setItem(KEYS,JSON.stringify(a)):localStorage.removeItem(KEYS)}catch{}$('aion').innerHTML=ready()?L('(connected)','(متصل)'):'';changed(ready());if(ready()&&$('res').querySelector('.warn'))$('res').innerHTML=''};
  const show=()=>{const p=P[a.p];$('aip').value=a.p;$('aik').value=a.key;$('aim').value=a.model;$('aio').checked=a.own;$('aiv').value=a.via;$('aion').innerHTML=ready()?L('(connected)','(متصل)'):'';$('ain').innerHTML=p.note;$('aig').href=p.get;$('aikl').hidden=!!p.nokey||!!p.free;$('aiol').hidden=a.p!='gemini';$('aiv').closest('label').hidden=!!p.free;$('aig').hidden=!!p.free;$('aiml').innerHTML='';label();changed(ready())};
- try{const s=JSON.parse(localStorage.getItem(KEYS));if(s&&P[s.p]){a={...a,...s};$('air').checked=true}}catch{}
+ try{const s=JSON.parse(localStorage.getItem(KEYS));if(s&&P[s.p]){a={...a,...s};$('air').checked=true;lock()}}catch{}
  $('aip').onchange=e=>{a={p:e.target.value,key:'',model:P[e.target.value].model,own:false,via:''};say('');show();store()};
  $('aik').oninput=e=>{a.key=e.target.value.trim();store()};$('aim').oninput=e=>{a.model=e.target.value.trim();store()};$('aiv').oninput=e=>{a.via=e.target.value.trim();store()};$('aio').onchange=e=>{a.own=e.target.checked;store()};$('air').onchange=store;
  $('aif').onclick=()=>{a.key='';$('air').checked=false;try{localStorage.removeItem(KEYS)}catch{}show();say(L('The key has been removed from this page and this browser.','أُزيل المفتاح من هذه الصفحة ومن هذا المتصفح.'))};
- $('ait').onclick=async()=>{const p=P[a.p];if(!a.key&&!p.nokey&&!p.free){say(L('Paste a key first.','الصق مفتاحاً أولاً.'),1);return}say(L('Checking…','جارٍ التحقق…'));try{const l=p.list(await http(...p.models(a.key)));$('aiml').innerHTML=l.map(m=>`<option value="${esc(m)}">`).join('');if(!a.model&&l[0]){a.model=l[0];$('aim').value=a.model;store()}say(!l.length?L('Connected, but no model was found.','تم الاتصال، لكن لم يُعثر على نموذج.'):a.model&&!l.includes(a.model)?L(`The key works, but “${esc(a.model)}” is not in its list. Choose another model.`,`المفتاح يعمل، لكن «${esc(a.model)}» ليس ضمن نماذجه. اختر نموذجاً آخر.`):p.nokey?L('Connected.','تم الاتصال.'):L('The key works.','المفتاح يعمل.'),!l.length||(a.model&&!l.includes(a.model)))}catch(e){say(ERR[e.code]||ERR.provider,1)}};
+ $('ait').onclick=async()=>{const p=P[a.p];if(!a.key&&!p.nokey&&!p.free){say(L('Paste a key first.','الصق مفتاحاً أولاً.'),1);return}say(L('Checking…','جارٍ التحقق…'));try{const l=p.list(await http(...p.models(a.key)));$('aiml').innerHTML=l.map(m=>`<option value="${esc(m)}">`).join('');if(!a.model&&l[0]){a.model=l[0];$('aim').value=a.model;store()}say(!l.length?L('Connected, but no model was found.','تم الاتصال، لكن لم يُعثر على نموذج.'):a.model&&!l.includes(a.model)?L(`The key works, but “${esc(a.model)}” is not in its list. Choose another model.`,`المفتاح يعمل، لكن «${esc(a.model)}» ليس ضمن نماذجه. اختر نموذجاً آخر.`):p.nokey?L('Connected.','تم الاتصال.'):L('The key works.','المفتاح يعمل.'),!l.length||(a.model&&!l.includes(a.model)))}catch(e){say(fail(e),1)}};
  show()}
-function lock(){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content=`connect-src https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com http://localhost:* http://127.0.0.1:* ${WIKI} ${WIKIAR} ${NEWS}`;document.head.append(m)}
+// connect-src must list every host the page may call: the providers offered in
+// the panel, the app's own /api/chat, the open sources, and a custom base URL
+// when the visitor sets one. Anything missing here is refused by the browser
+// before the request leaves the page, which reads as "could not connect".
+const HOSTS=['https://generativelanguage.googleapis.com','https://api.anthropic.com','https://api.openai.com','https://openrouter.ai','https://api.groq.com','https://api.mistral.ai','https://api.together.ai','https://text.pollinations.ai',WIKI,WIKIAR,NEWS];
+function lock(){const old=document.getElementById('pp-csp');if(old)old.remove();
+ const custom=(()=>{try{const u=new URL(a.base);return u.origin&&/^https?:$/.test(u.protocol)?u.origin:''}catch{return''}})();
+ const m=document.createElement('meta');m.id='pp-csp';m.httpEquiv='Content-Security-Policy';
+ m.content=`connect-src 'self' ${HOSTS.join(' ')} http://localhost:* http://127.0.0.1:*${custom?' '+custom:''}`;
+ document.head.append(m)}
 probe();api();
  document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('#run');if(!r)return;let c=null;try{c=localStorage.getItem('pp-choice')}catch{}if(!c){e.preventDefault();e.stopPropagation();askChoice()}},true);
 return{panel,ready,adapter,lock,search}})();
