@@ -147,10 +147,22 @@ async function logQuestion(request, env) {
   if (!question || !summary) return json(400, { error: { code: 'NO_TEXT', message: 'A question and a summary are required.' } });
   const askedAt = new Date().toISOString();
   const country = (request.cf && request.cf.country) ? String(request.cf.country).slice(0, 2) : '';
+  // One line per question, per country, per calendar day. A reload or a
+  // country switch refreshes that line instead of writing another one. The
+  // key is the question text, the country and the UTC day only, so nothing
+  // about the visitor is kept to make the comparison.
+  const day = askedAt.slice(0, 10);
   try {
-    await env.LOG_DB.prepare('INSERT INTO questions (asked_at, question, summary, country) VALUES (?, ?, ?, ?)')
-      .bind(askedAt, question, summary, country)
+    const seen = await env.LOG_DB
+      .prepare('UPDATE questions SET asked_at = ?, summary = ? WHERE country = ? AND question = ? AND substr(asked_at, 1, 10) = ?')
+      .bind(askedAt, summary, country, question, day)
       .run();
+    const changed = seen && seen.meta ? Number(seen.meta.changes || 0) : 0;
+    if (!changed) {
+      await env.LOG_DB.prepare('INSERT INTO questions (asked_at, question, summary, country) VALUES (?, ?, ?, ?)')
+        .bind(askedAt, question, summary, country)
+        .run();
+    }
   } catch (e) {
     return json(500, { error: { code: 'LOG_FAILED', message: 'The entry could not be recorded.' } });
   }
