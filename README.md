@@ -2,6 +2,8 @@ Psychohistory Predictor: tested country forecasts of coups, new conflicts and de
 
 Live app: https://psychohistory-predictor.pages.dev
 
+![Psychohistory Predictor on psychohistory-predictor.pages.dev, forecasting the risk of a coup attempt or new conflict for Egypt](docs/preview.png)
+
 ## What it does
 
 Pick a country and an event and the app shows a forecast with a published
