@@ -2,7 +2,7 @@ Psychohistory Predictor: tested country forecasts of coups, new conflicts and de
 
 Live app: https://psychohistory-predictor.pages.dev
 
-![Psychohistory Predictor on psychohistory-predictor.pages.dev, forecasting the risk of a coup attempt or new conflict for Egypt](docs/preview.png)
+![Psychohistory Predictor on psychohistory-predictor.pages.dev: the world map of forecast risk, shaded from under 5% to over 45%](docs/preview.png)
 
 ## What it does
 
@@ -12,6 +12,8 @@ years. You can then ask your own question: the app finds open sources
 (Wikipedia and the GDELT news index), a model reads and grades them, and the
 arithmetic is done in front of you. Every answer can be scored later against
 what actually happened.
+
+![Asking the app its own question: the sand globe while it works through the five stages](docs/preview-ask.png)
 
 It is experimental research output. Do not use it for travel, investment,
 legal or security decisions.
